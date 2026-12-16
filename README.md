@@ -1,71 +1,54 @@
-# MedPredict Reliability : fiabilité et maintenance des dispositifs médicaux
+# MedPredict Reliability: reliability and maintenance of medical devices
 
-🇫🇷 [Français](#français) · 🇬🇧 [English](#english)
+**Try the demo:** https://valentin-auger-laboratoire.github.io/portfolio/demos/medpredict/
 
-**Essayer la démo / Try the demo :** https://valentin-auger-laboratoire.github.io/portfolio/demos/medpredict/
+![Fleet reliability and maintenance cost depending on replacement age](images/fiabilite.png)
 
-![Fiabilité du parc et coût de maintenance selon l'âge de remplacement](images/fiabilite.png)
+> **Fictitious** data, generated for the example. A study tool, not biomedical asset-management software.
 
-> Données **fictives**, générées pour l'exemple. Outil d'étude, pas un logiciel de gestion de parc biomédical.
+## The problem
+A biomedical engineering department follows a fleet of devices, for example syringe pumps. Some have already failed, others are still running. From this history, we want to know:
+- how the devices age: early failures, random failures or wear-out;
+- the mean time between failures (MTBF), and the age at which 10 % of the fleet has failed (B10);
+- whether it is better to **replace a part preventively**, and at what age, rather than wait for the failure.
 
----
+## What the code does
+- **Weibull distribution**: reliability R(t), density, failure rate, MTBF = η·Γ(1 + 1/β), B10 life.
+- **Maximum likelihood estimation with censoring**: devices still in service count too. Ignoring them would make devices look shorter-lived (this is checked in the tests).
+- **Kaplan-Meier**: the reliability curve taken directly from the history, to judge whether the model fits.
+- **Age-based preventive replacement**: cost per hour C(T) = [Cp·R(T) + Cc·(1 − R(T))] / ∫₀ᵀ R(t) dt, minimised by a grid search followed by a golden-section search. If β ≤ 1, preventive replacement is useless and the tool says so.
+- **Availability**: A = MTBF / (MTBF + MTTR).
 
-## Français
-
-### Le problème
-Un service biomédical suit un parc d'appareils, par exemple des pousse-seringues. Certains sont déjà tombés en panne, d'autres fonctionnent encore. À partir de cet historique, on veut savoir :
-- comment les appareils vieillissent : défauts de jeunesse, pannes au hasard ou usure ;
-- la durée moyenne de bon fonctionnement (MTBF), et l'âge auquel 10 % du parc est tombé en panne (B10) ;
-- s'il vaut mieux **remplacer une pièce de façon préventive**, et à quel âge, plutôt qu'attendre la panne.
-
-### Ce que fait le code
-- **Loi de Weibull** : fiabilité R(t), densité, taux de défaillance, MTBF = η·Γ(1 + 1/β), durée B10.
-- **Estimation par maximum de vraisemblance avec censure** : les appareils encore en service comptent aussi. Les oublier ferait croire que les appareils vivent moins longtemps (c'est vérifié dans les tests).
-- **Kaplan-Meier** : la courbe de fiabilité tirée directement de l'historique, pour juger si le modèle colle.
-- **Remplacement préventif par l'âge** : coût horaire C(T) = [Cp·R(T) + Cc·(1 − R(T))] / ∫₀ᵀ R(t) dt, minimisé par une recherche sur grille puis une section dorée. Si β ≤ 1, le préventif ne sert à rien et l'outil le dit.
-- **Disponibilité** : A = MTBF / (MTBF + MTTR).
-
-### Utilisation
+## Usage
 ```bash
 python analyse.py donnees/pousse-seringues.csv --cp 150 --cc 1200 --mttr 6
 ```
-Sur les données d'exemple (40 appareils, 24 pannes, 16 encore en service) :
+On the sample data (40 devices, 24 failures, 16 still in service). The command-line report is in French:
 ```
 Weibull : beta = 3.59, eta = 4180 h -> usure (taux de défaillance croissant)
 MTBF : 3767 h
 B10 : 2235 h (10 % des appareils en panne)
 Remplacement préventif conseillé toutes les 1869 h : 111.8 € / 1 000 h contre 318.6 € / 1 000 h sans préventif (65 % d'économie)
 ```
-Le CSV contient trois colonnes : `appareil`, `heures`, `etat` (`panne` ou `en_service`).
+In other words: β = 3.59 means wear-out (increasing failure rate), MTBF is 3767 h, 10 % of the devices have failed by 2235 h, and preventive replacement every 1869 h costs €111.8 per 1,000 h instead of €318.6 without it (65 % saving).
 
-### Fichiers
-| Fichier | Contenu |
+The CSV has three columns: `appareil` (device), `heures` (hours), `etat` (status: `panne` = failed, `en_service` = still in service).
+
+## Files
+| File | Content |
 |---|---|
-| `demo/` | démo web (copie de celle du portfolio), avec ses tests : `node demo/tests/test.js` |
-| `medpredict/fiabilite.py` | Weibull, estimation avec censure, Kaplan-Meier, maintenance préventive |
-| `analyse.py` | rapport en ligne de commande |
-| `donnees/pousse-seringues.csv` | historique fictif de 40 appareils |
-| `figures.py` | figure ci-dessus (matplotlib) |
-| `tests/test_fiabilite.py` | 26 vérifications : `python tests/test_fiabilite.py` |
+| `demo/` | web demo (copy of the one in the portfolio), with its tests: `node demo/tests/test.js` |
+| `medpredict/fiabilite.py` | Weibull, estimation with censoring, Kaplan-Meier, preventive maintenance |
+| `analyse.py` | command-line report |
+| `donnees/pousse-seringues.csv` | fictitious history of 40 devices |
+| `figures.py` | figure above (matplotlib) |
+| `tests/test_fiabilite.py` | 26 checks: `python tests/test_fiabilite.py` |
 
-Les tests vérifient notamment que l'estimation retrouve les vrais paramètres sur 20 000 tirages, avec et sans censure, que le MTBF est égal à l'intégrale de R(t), et que l'optimum de maintenance est le même qu'une recherche exhaustive.
+Among other things, the tests check that the estimation recovers the true parameters over 20,000 draws, with and without censoring, that the MTBF equals the integral of R(t), and that the maintenance optimum matches an exhaustive search.
 
-### Limites
-- Un seul mode de défaillance par appareil, et des appareils supposés identiques.
-- Remplacement « à neuf » : on ne modélise pas les réparations imparfaites.
-- Pas d'intervalle de confiance sur β et η : avec 24 pannes, l'incertitude reste importante.
+## Limitations
+- A single failure mode per device, and devices assumed to be identical.
+- "As good as new" replacement: imperfect repairs are not modelled.
+- No confidence interval on β and η: with 24 failures, the uncertainty remains significant.
 
-Dépendance : `numpy` (et `matplotlib` pour la figure). Projet écrit en 2026.
-
----
-
-## English
-
-**Reliability and maintenance of medical devices.** From a fleet history (devices that failed and devices still running), the tool fits a Weibull law by maximum likelihood **with right-censoring**, computes MTBF, B10 life and availability, compares the fit with a Kaplan-Meier curve, and finds the **optimal age for preventive replacement** by minimising the long-run cost per hour. If β ≤ 1, preventive replacement is useless and the tool says so.
-
-```bash
-python analyse.py donnees/pousse-seringues.csv --cp 150 --cc 1200 --mttr 6
-python tests/test_fiabilite.py   # 26 checks
-```
-
-Data are **fictitious**. Study tool, not biomedical asset-management software. Limits: single failure mode, identical devices, as-good-as-new replacement, no confidence intervals. Requires `numpy` (`matplotlib` for the figure). Written in 2026.
+Requires `numpy` (and `matplotlib` for the figure). Written in 2026.
